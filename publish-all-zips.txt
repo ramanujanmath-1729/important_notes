@@ -1,0 +1,36 @@
+name: Publish every zip as a site
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unzip every site into its own folder
+        run: |
+          mkdir -p site
+          echo '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>My notes</title><style>body{font:20px/1.8 Georgia,serif;max-width:640px;margin:60px auto;padding:0 20px}</style><h1>My notes</h1><ul>' > site/index.html
+          for z in *.zip; do
+            [ -e "$z" ] || continue
+            name="$(basename "$z" .zip | sed -E 's/ *\([0-9]+\)$//; s/-site$//; s/[^A-Za-z0-9_-]+/-/g')"
+            rm -rf "site/$name"
+            unzip -q "$z" -d "site/$name"
+            test -f "site/$name/index.html" || { echo "$z has no index.html at its top level"; exit 1; }
+            echo "<li><a href=\"$name/\">$(echo "$name" | tr '_-' '  ' | sed 's/\b./\u&/g')</a></li>" >> site/index.html
+          done
+          echo '</ul>' >> site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
