@@ -1,0 +1,36 @@
+name: Refresh Public Math Radar Data
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Private Repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Scan Live Feeds and Rebuild public/
+        run: python build_static.py --scan
+
+      - name: Commit Updated Snapshot if Changed
+        run: |
+          git config user.name "math-radar-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add public/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: refresh math positions snapshot"
+            git push
+          else
+            echo "No changes to publish."
+          fi
